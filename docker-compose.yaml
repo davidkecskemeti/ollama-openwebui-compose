@@ -1,0 +1,48 @@
+version: "3.8"
+
+services:
+  ollama:
+    image: ollama/ollama:latest
+    container_name: ollama
+    restart: unless-stopped
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama-data:/root/.ollama
+    # Enable NVIDIA GPU
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    entrypoint: >
+      sh -c "
+        /bin/ollama serve &
+        sleep 5 &&
+        ollama pull codellama:7b &&
+        ollama pull deepseek-r1:8b &&
+        ollama pull llama3.1:8b &&
+        wait
+      "
+
+  open-webui:
+    image: ghcr.io/open-webui/open-webui:latest
+    container_name: open-webui
+    restart: unless-stopped
+    depends_on:
+      - ollama
+    ports:
+      - "3000:8080"
+    environment:
+      # Points the UI at the Ollama API inside the compose network
+      - OLLAMA_BASE_URL=http://ollama:11434
+      # Optional: first user becomes admin; disable to use email-based signup
+      # - WEBUI_AUTH=false
+    volumes:
+      - openwebui-data:/app/backend/data
+
+volumes:
+  ollama-data:
+  openwebui-data:
